@@ -184,28 +184,34 @@ def verify_relevance(results, deepseek_client):
 
 
 # ========== 工具 4: 查询知识库 ==========
-def query_knowledge_base(question, embedder, vectordb_collection, deepseek_client, top_k=5):
-    """先用本地向量库检索，再用 DeepSeek 生成回答"""
+def query_knowledge_base(question, embedder, vectordb_collection,
+                         deepseek_client, reranker=None,
+                         hyde_top=20, final_top=5):
+    """高级 RAG: HyDE 生成 + 向量检索 + Rerank 重排 + LLM 回答"""
     from src.rag_client import build_prompt
 
-    # 检索
-    q_emb = embedder.encode([f"query: {question}"])[0]
-    results = vectordb_collection.query(
-        query_embeddings=[q_emb.tolist()], n_results=top_k
-    )
+    if reranker:
+        # 高级管线: HyDE + Rerank
+        from src.retriever import retrieve
+        retrieved = retrieve(embedder, vectordb_collection, reranker,
+                             question, hyde_top=hyde_top, final_top=final_top)
+    else:
+        # 基础管线（fallback）
+        q_emb = embedder.encode([f"query: {question}"])[0]
+        results = vectordb_collection.query(
+            query_embeddings=[q_emb.tolist()], n_results=final_top
+        )
+        retrieved = []
+        for i in range(len(results['ids'][0])):
+            retrieved.append({
+                "content": results['documents'][0][i],
+                "source": results['metadatas'][0][i]['source'],
+                "chunk_id": results['metadatas'][0][i]['chunk_id'],
+            })
 
-    retrieved = []
-    for i in range(len(results['ids'][0])):
-        retrieved.append({
-            "content": results['documents'][0][i],
-            "source": results['metadatas'][0][i]['source'],
-            "chunk_id": results['metadatas'][0][i]['chunk_id'],
-        })
-
-    # 生成
     messages = build_prompt(question, retrieved)
     response = deepseek_client.chat.completions.create(
-        model="deepseek-chat",
+        model="deepseek-v4-flash",
         messages=messages,
         temperature=0.3,
         stream=False,

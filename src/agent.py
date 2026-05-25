@@ -109,6 +109,11 @@ class ResearchAgent:
         except Exception:
             self.embedder = SentenceTransformer("intfloat/multilingual-e5-small")
 
+        # 加载 Rerank 模型
+        print("加载 Rerank 模型...")
+        from src.rerank import load_reranker
+        self.reranker = load_reranker()
+
         os.makedirs(DB_PATH, exist_ok=True)
         chroma_client = chromadb.PersistentClient(
             path=DB_PATH, settings=Settings(anonymized_telemetry=False)
@@ -160,7 +165,8 @@ class ResearchAgent:
         elif tool_name == "query_knowledge_base":
             answer = query_knowledge_base(
                 args["question"],
-                self.embedder, self.collection, self.client
+                self.embedder, self.collection, self.client,
+                reranker=self.reranker
             )
             return answer
 
