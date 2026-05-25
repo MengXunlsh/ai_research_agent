@@ -13,14 +13,12 @@ MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 def load_reranker():
-    """加载 CrossEncoder 模型，优先本地缓存"""
+    """加载 CrossEncoder 模型，仅本地缓存"""
+    from transformers.utils import logging as trf_logging
+    trf_logging.disable_progress_bar()
     print(f"  加载 Rerank 模型: {MODEL_NAME}")
-    try:
-        model = CrossEncoder(MODEL_NAME, device="cpu", local_files_only=True)
-        print("  (从本地缓存加载)")
-    except Exception:
-        print("  (首次运行需下载约 90MB)")
-        model = CrossEncoder(MODEL_NAME, device="cpu")
+    model = CrossEncoder(MODEL_NAME, device="cpu", local_files_only=True)
+    print("  (从本地缓存加载)")
     return model
 
 

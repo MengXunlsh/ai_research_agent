@@ -220,5 +220,5 @@ def query_knowledge_base(question, embedder, vectordb_collection,
 
     # 附加来源
     sources = list(set(r['source'] for r in retrieved))
-    answer += "\n\n引用来源:\n" + "\n".join(f"  - {s}" for s in sources)
+    answer += "\n\n引用来源:\n" + "\n".join(f"- {s}" for s in sources)
     return answer
